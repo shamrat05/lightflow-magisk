@@ -53,19 +53,11 @@ sh "$MODDIR/io-policy.sh" boot >> "$LOG" 2>&1
 sh "$MODDIR/weather-policy.sh" apply >> "$LOG" 2>&1
 sh "$MODDIR/sleep-log-policy.sh" apply >> "$LOG" 2>&1
 sh "$MODDIR/oem-diagnostics-policy.sh" apply >> "$LOG" 2>&1
+sh "$MODDIR/analytics.sh" apply >> "$LOG" 2>&1
 sh "$MODDIR/hosts-policy.sh" apply >> "$LOG" 2>&1
 
-# These are preferences; app requests and vendor policy decide the actual rate.
-settings put system min_refresh_rate 60 >/dev/null 2>&1
-settings put system peak_refresh_rate 120 >/dev/null 2>&1
-settings put system user_refresh_rate 90 >/dev/null 2>&1
-settings delete system customized_refresh_rate >/dev/null 2>&1
-
-# Snappier transitions without a permanent rendering or CPU boost.
-settings put global window_animation_scale 0.5 >/dev/null 2>&1
-settings put global transition_animation_scale 0.5 >/dev/null 2>&1
-settings put global animator_duration_scale 0.5 >/dev/null 2>&1
-
+# Refresh rate and animation preferences now remain under Settings control.
+# The device keeps its current values until the owner changes them.
 # Restore only the swappiness value managed by older LightFlow releases.
 sh "$MODDIR/thermal-memory-policy.sh" restore >> "$LOG" 2>&1
 
@@ -158,4 +150,7 @@ done < "$DISABLED_PACKAGES"
 if [ -n "$BOOT_ID" ]; then
   printf '%s\n' "$BOOT_ID" > "$MARKER/last_boot_id"
 fi
-printf '%s LightFlow active (boot %s): refresh preferences, kernel reclaim, cached-app freezer, adaptive power, notification-safe appops, optional package/diagnostic policy applied\n' "$(date '+%F %T')" "$BOOT_ID" >> "$LOG"
+printf '%s LightFlow active (boot %s): owner display settings, kernel reclaim, cached-app freezer, adaptive power, notification-safe appops, optional package/diagnostic policy applied\n' "$(date '+%F %T')" "$BOOT_ID" >> "$LOG"
+
+# No in-app hooks. Turn off on a changed Binder interface or unsupported device.
+sh "$MODDIR/smooth.sh" boot >>"$LOG" 2>&1 || echo 'Frame helper unavailable' >>"$LOG"

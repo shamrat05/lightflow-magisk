@@ -1,0 +1,62 @@
+#!/system/bin/sh
+set -eu
+d=${0%/*}
+s=/data/adb/lightflow
+umask 077
+mkdir -p "$s"
+bin=$d/frame-watch
+pidfile=$s/frame-watch.pid
+log=$s/frame-watch.log
+exec 8>"$s/frame-watch.lock"
+flock -x 3 3>&8
+alive(){
+ p=$(cat "$pidfile" 2>/dev/null) || return 1
+ case "$p" in ''|*[!0-9]*|0|1) return 1;;esac
+ [ "$(readlink /proc/$p/exe)" = "$bin" ]
+}
+stop(){
+ if alive;then
+  kill -TERM "$p"
+  i=0
+  while alive;do i=$((i+1)); [ "$i" -lt 30 ] || return 1; sleep .1;done
+ fi
+ rm -f "$pidfile"
+}
+case "${1:-status}" in
+ status)
+  if alive;then
+   echo "Foreground frame helper active (PID $p)"
+   kill -USR1 "$p";sleep .08
+   tail -1 "$log"
+  else echo 'Foreground frame helper inactive';fi
+  exit;;
+ stop) stop;exit;;
+ off) touch "$s/frame-watch.off";stop;exit;;
+ on) rm -f "$s/frame-watch.off";;
+ boot) [ ! -e "$s/frame-watch.off" ] || exit 0;;
+ *)exit 2;;
+esac
+if alive;then exit 0;fi
+[ ! -e "$d/disable" ] && [ ! -e "$d/remove" ] ||exit 1
+[ "$(getprop ro.product.model):$(getprop ro.build.version.sdk)" = RMX3741:35 ] ||exit 1
+[ "$(cat /sys/class/thermal/thermal_zone37/type)" = shell_front ] ||exit 1
+[ "$(cat /sys/class/thermal/thermal_zone9/type)" = mtktscpu ] ||exit 1
+codes=$(CLASSPATH="$d/frame-check.jar" app_process /system/bin Codes)
+[ "$codes" = '4 8 4 2 1 17 20 5 0' ] || exit 1
+set --
+for pkg in com.google.android.youtube com.facebook.katana com.instagram.android;do
+ uid=$(pm list packages --user 0 -U "$pkg" |awk -v p="package:$pkg" '$1==p{split($2,a,":");print a[2]}')
+ case "$uid" in 1[0-9][0-9][0-9][0-9]) set -- "$@" "$uid";; *) exit 1;;esac
+done
+[ "$1" != "$2" ] && [ "$2" != "$3" ] && [ "$1" != "$3" ] ||exit 1
+netpid=$(pidof netd 2>/dev/null || echo 0)
+case "$netpid" in *[!0-9]*|'') netpid=0;;esac
+xuid=$(pm list packages --user 0 -U com.twitter.android |awk '$1=="package:com.twitter.android"{split($2,a,":"); print a[2]}')
+/system/bin/nohup "$bin" run "$@" "$netpid" "${xuid:-0}" </dev/null >"$log" 2>&1 8>&- &
+pid=$!
+echo "$pid" >"$pidfile"
+for attempt in 1 2 3 4 5 6 7 8 9 10;do
+ sleep .2
+ if alive && grep -q '^registered safe=' "$log";then exit 0;fi
+done
+alive && grep -q '^registered safe=' "$log"

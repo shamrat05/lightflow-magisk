@@ -23,6 +23,10 @@ test -x "$module_dir/bin/hosts-bind" || {
   echo 'Build the native hosts bind helper in GitHub Actions before packaging.' >&2
   exit 1
 }
+test -x "$module_dir/frame-watch"
+for jar in analytics frame-check; do
+  unzip -tq "$module_dir/$jar.jar"
+done
 mkdir -p "$dist_dir"
 rm -f "$output"
 rm -f "$camera_output"

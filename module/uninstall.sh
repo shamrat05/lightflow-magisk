@@ -3,6 +3,8 @@
 setprop sys.lightflow.codex.boot 0
 
 MODDIR=${0%/*}
+sh "$MODDIR/smooth.sh" stop
+rm -f /data/adb/lightflow/frame-watch.{log,off,lock}
 MARKER=/data/adb/lightflow
 DISABLED_PACKAGES="$MODDIR/disabled-background-packages.conf"
 DISABLED_STATE_DIR="$MARKER/disabled-packages"
@@ -24,6 +26,7 @@ sh "$MODDIR/io-policy.sh" restore
 sh "$MODDIR/weather-policy.sh" restore
 sh "$MODDIR/sleep-log-policy.sh" restore
 sh "$MODDIR/oem-diagnostics-policy.sh" restore
+sh "$MODDIR/analytics.sh" restore
 sh "$MODDIR/radio-scan-policy.sh" restore
 sh "$MODDIR/hosts-policy.sh" restore
 
@@ -65,4 +68,5 @@ sh "$MODDIR/power-policy.sh" restore
 sh "$MODDIR/power-policy.sh" restore-legacy-trigger
 rmdir "$POWER_STATE_DIR" >/dev/null 2>&1
 
+rm -f /data/adb/lightflow/steady-last
 rm -f /data/adb/lightflow.log

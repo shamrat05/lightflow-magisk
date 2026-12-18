@@ -10,3 +10,6 @@ factory/runs/
 factory/logs/
 factory/prompts/
 factory/reviews/
+module/frame-watch
+module/frame-check.jar
+module/analytics.jar

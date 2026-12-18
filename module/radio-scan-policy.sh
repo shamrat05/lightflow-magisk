@@ -17,6 +17,12 @@ read_setting() {
 }
 
 write_setting() {
+  # Use WifiService for the off-radio switch, including restoration.
+  if [ "$1:$2:$3" = put:global:wifi_scan_always_enabled ]; then
+    case "$4" in 0) target=disabled;; 1) target=enabled;; *) return 1;; esac
+    timeout -k 1 6 cmd wifi set-scan-always-available "$target" >/dev/null 2>&1 || return 1
+    return 0
+  fi
   timeout -k 1 5 settings "$@" >/dev/null 2>&1
 }
 

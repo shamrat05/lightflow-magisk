@@ -6,7 +6,14 @@ does not prove better performance or battery life.
 
 ## Latest release: 1.9.10
 
-## Release candidate: 1.10.0-rc.6.7 hosts parsing overhead
+## Current prerelease
+
+[LightFlow v1.10.0-rc.6.9](RELEASE-v1.10.0-rc.6.9.md) adds a native observer
+for frame delays, DNS scheduling and selected package updates. It runs outside
+the apps. The release notes describe the device-specific background limits,
+notification effects, checks and rollback controls.
+
+## Earlier prerelease 1.10.0-rc.6.7
 
 RC6.7 adds an optional boot-time compact overlay for this device's existing
 large `root-hosts-blocker` list. It groups up to 16 zero-address blocked names
@@ -393,8 +400,7 @@ This limits speculative reads during mixed app workloads. It may reduce unnecess
 
 ## What it does
 
-- Requests a 60–120 Hz range with a 90 Hz preference after boot. Apps and vendor display policy still decide the actual frame rate.
-- Uses 0.5× Android animation scales for a quicker-feeling interface.
+- Preserves the display refresh and animation preferences selected in Settings.
 - Allows normal background execution for common notification apps, including WhatsApp, WhatsApp Business, Messenger, and Root Call SMS Manager. Facebook is deliberately left under Android's cached-process policy to avoid its persistent keep-alive service consuming RAM and CPU.
 - Disables Wi-Fi scanning when Wi-Fi is off; modern Android manages connected-radio power saving.
 - Waits for boot completion before applying framework settings, with a bounded readiness check.

@@ -203,6 +203,8 @@ class GuardDeploymentTests(unittest.TestCase):
         (self.module / 'memory-watchdog.sh').write_text(
             '#!' + self.shell + '\nexec "' + str(self.bin / 'watchdog') + '" "$@"\n')
         (self.module / 'module.prop').write_text('id=lightflow\n')
+        for fixture in ('frame-watch', 'analytics.jar', 'frame-check.jar', 'analytics-original.conf', 'capcut-original.conf'):
+            (self.module / fixture).write_text('helper fixture\n')
         (self.module / 'bin').mkdir()
         (self.module / 'bin/hosts-bind').write_text('native helper fixture\n')
 

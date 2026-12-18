@@ -62,6 +62,11 @@ jobs:
           chmod 0755 module/bin/hosts-bind
           file module/bin/hosts-bind
 
+      - name: Build the event observer and checked component helpers
+        run: |
+          export CC="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android35-clang"
+          bash helpers/build.sh
+
       - name: Run policy tests
         # Codex/power fixtures exercise Termux-only paths and are run on the
         # device. These portable policy tests cover the packaged module here.
@@ -71,6 +76,7 @@ jobs:
           tests.test_thermal_memory_policy
           tests.test_wifi_diagnostics
           tests.test_radio_scan_policy
+          tests.test_updates
           tests.test_hosts_policy
           tests.test_consumer_package_policy
           tests.test_oem_diagnostics_policy

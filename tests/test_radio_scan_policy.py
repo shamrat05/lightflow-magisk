@@ -39,6 +39,16 @@ case "$1" in
 esac
 ''')
         command.chmod(0o755)
+        wifi = self.bin / 'cmd'
+        wifi.write_text("""#!/system/bin/sh
+case "$*" in
+  "wifi set-scan-always-available disabled") v=0 ;;
+  "wifi set-scan-always-available enabled") v=1 ;;
+  *) exit 2 ;;
+esac
+exec settings put global wifi_scan_always_enabled "$v"
+""")
+        wifi.chmod(0o755)
         self.env = dict(os.environ, PATH=str(self.bin) + ':' + os.environ['PATH'],
                         LIGHTFLOW_RADIO_STATE=str(self.state),
                         MOCK_VALUES=str(self.values), MOCK_CALLS=str(self.calls),
