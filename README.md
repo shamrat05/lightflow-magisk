@@ -8,6 +8,12 @@ does not prove better performance or battery life.
 
 ## Current prerelease
 
+[LightFlow v1.10.0-rc.6.10](RELEASE-v1.10.0-rc.6.10.md) fixes startup
+when one or more supported apps are missing. The helper only monitors installed
+targets. Restart it after installing a new target or reinstalling an app.
+
+## Earlier prerelease 1.10.0-rc.6.9
+
 [LightFlow v1.10.0-rc.6.9](RELEASE-v1.10.0-rc.6.9.md) adds a native observer
 for frame delays, DNS scheduling and selected package updates. It runs outside
 the apps. The release notes describe the device-specific background limits,

@@ -43,16 +43,22 @@ if alive;then exit 0;fi
 [ "$(cat /sys/class/thermal/thermal_zone9/type)" = mtktscpu ] ||exit 1
 codes=$(CLASSPATH="$d/frame-check.jar" app_process /system/bin Codes)
 [ "$codes" = '4 8 4 2 1 17 20 5 0' ] || exit 1
+# Fixed slots keep the DNS-only X target separate from frame targets.
+packages=$(pm list packages --user 0 -U) || exit 1
+[ -n "$packages" ] || exit 1
 set --
-for pkg in com.google.android.youtube com.facebook.katana com.instagram.android;do
- uid=$(pm list packages --user 0 -U "$pkg" |awk -v p="package:$pkg" '$1==p{split($2,a,":");print a[2]}')
- case "$uid" in 1[0-9][0-9][0-9][0-9]) set -- "$@" "$uid";; *) exit 1;;esac
+for pkg in com.google.android.youtube com.facebook.katana com.instagram.android com.twitter.android;do
+ uid=$(printf '%s\n' "$packages" | awk -v p="package:$pkg" '$1==p {print $2}')
+ case "$uid" in
+  '') set -- "$@" 0;;
+  uid:1[0-9][0-9][0-9][0-9]) set -- "$@" "${uid#uid:}";;
+  *) exit 1;;
+ esac
 done
-[ "$1" != "$2" ] && [ "$2" != "$3" ] && [ "$1" != "$3" ] ||exit 1
+unset packages
 netpid=$(pidof netd 2>/dev/null || echo 0)
 case "$netpid" in *[!0-9]*|'') netpid=0;;esac
-xuid=$(pm list packages --user 0 -U com.twitter.android |awk '$1=="package:com.twitter.android"{split($2,a,":"); print a[2]}')
-/system/bin/nohup "$bin" run "$@" "$netpid" "${xuid:-0}" </dev/null >"$log" 2>&1 8>&- &
+/system/bin/nohup "$bin" run "$1" "$2" "$3" "$netpid" "$4" </dev/null >"$log" 2>&1 8>&- &
 pid=$!
 echo "$pid" >"$pidfile"
 for attempt in 1 2 3 4 5 6 7 8 9 10;do

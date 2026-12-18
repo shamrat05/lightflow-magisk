@@ -22,12 +22,38 @@ static void step(void) {
   update_work();
   assert(wd >= 0);
 }
-int main() {
+static void test_targets(void) {
+  const char *valid[] = {"10550", "10270", "10503", "10370"};
+  const char *args[count];
+  int32_t ids[count];
+  for (int mask = 0; mask < 16; mask++) {
+    for (int i = 0; i < count; i++)
+      args[i] = (mask & (1 << i)) ? valid[i] : "0";
+    int n = targets(args, ids);
+    int j = 0;
+    for (int i = 0; i < count; i++) {
+      assert(uid[i] == atoi(args[i]));
+      if (uid[i])
+        assert(j < n && ids[j++] == uid[i]);
+    }
+    assert(j == n);
+  }
+  const char *bad[] = {"",      "-1",    "1000",    "10000x",
+                       "20000", "10370", "99910503"};
+  for (unsigned i = 0; i < sizeof(bad) / sizeof(bad[0]); i++) {
+    args[2] = bad[i];
+    assert(targets(args, ids) == -1);
+  }
+  assert(targets(valid, ids) == 4);
+}
+int main(void) {
+  test_targets();
   mode = 1;
   replace(1, 1, 10503, 100);
   start_updates();
   assert(wd >= 0 && installed[0].uid == 10503 && installed[0].version == 1 &&
          !pending);
+  assert(!uid[0] && !uid[1] && uid[2] == 10503 && !uid[3]);
   replace(2, 1, 10503, 100);
   step();
   assert(!pending);
@@ -45,9 +71,12 @@ int main() {
     update_work();
   }
   assert(verifiedRuns == 1 && !updateFailures && !verifier);
+  preferred = 2;
+  top[2] = 1;
   replace(4, 5, 10771, 102);
   step();
   assert(!pending);
+  assert(!uid[2] && !top[2] && preferred == -1);
   replace(5, 6, 10771, 102);
   step();
   assert(pending == 1);

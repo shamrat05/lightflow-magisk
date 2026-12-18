@@ -27,11 +27,13 @@ static AIBinder *(*getService)(const char *);
 static int (*setupPoll)(int *);
 static int (*handleCommands)(void);
 static AIBinder *am, *power;
-static int uid[4], top[4], count = 3, preferred = -1, indexNow = -1, fd = -1,
-                           tid = -1, mode = 0, ringSize;
+enum { count = 4 };
+static int uid[4], top[4], preferred = -1, indexNow = -1, fd = -1, tid = -1,
+                           mode = 0, ringSize;
 static void *ring;
 static const char *names[] = {"com.google.android.youtube",
-                              "com.facebook.katana", "com.instagram.android"};
+                              "com.facebook.katana", "com.instagram.android",
+                              "com.twitter.android"};
 static int64_t last, run, stall, sw, boosttime = -9999;
 static unsigned reports, boosts, late, starts, errors, blocked, events;
 static int64_t ms(void) {
@@ -136,7 +138,7 @@ static binder_status_t receive(AIBinder *b, transaction_code_t code,
   if (AParcel_readInt32(in, &u) || AParcel_readInt32(in, &s))
     return STATUS_BAD_VALUE;
   for (int i = 0; i < count; i++)
-    if (uid[i] == u) {
+    if (uid[i] && uid[i] == u) {
       top[i] = (s == 2);
       if (top[i])
         preferred = i;
@@ -181,7 +183,25 @@ static int call(AIBinder *b, int code, AParcel *in, int get) {
     AParcel_delete(out);
   return r;
 }
-static int register3(void) {
+// Only send installed app UIDs to Binder. Keep the local slots stable.
+static int targets(const char *args[], int32_t ids[]) {
+  int n = 0;
+  for (int i = 0; i < count; i++) {
+    const char *s = args[i];
+    uid[i] = 0;
+    if (!strcmp(s, "0"))
+      continue;
+    if (strlen(s) != 5 || s[0] != '1' || strspn(s, "0123456789") != 5)
+      return -1;
+    uid[i] = atoi(s);
+    for (int j = 0; j < n; j++)
+      if (ids[j] == uid[i])
+        return -1;
+    ids[n++] = uid[i];
+  }
+  return n;
+}
+static int register_targets(const int32_t *ids, int n) {
   AIBinder *cb = AIBinder_new(AIBinder_Class_define("android.app.IUidObserver",
                                                     create, destroy, receive),
                               &events);
@@ -189,7 +209,7 @@ static int register3(void) {
   if (AParcel_writeStrongBinder(in, cb) || AParcel_writeInt32(in, 1) ||
       AParcel_writeInt32(in, 2) ||
       AParcel_writeString(in, "com.android.shell", 17) ||
-      AParcel_writeInt32Array(in, uid, count))
+      AParcel_writeInt32Array(in, ids, n))
     return -1;
   return call(am, 4, in, 0);
 }
@@ -266,28 +286,22 @@ static void print(void) {
   fprintf(stderr,
           "target=%d events=%u sessions=%u samples=%u delayed=%u requests=%u "
           "blocked=%u errors=%u dns_tid=%d dns_active=%d windows=%u skipped=%u "
-          "version_watch=%d update_checks=%u update_errors=%u\n",
+          "version_watch=%d update_checks=%u update_errors=%u apps=%d%d%d%d\n",
           indexNow, events, starts, reports, late, boosts, blocked, errors,
           listener, active, windows, denied, wd >= 0, verifiedRuns,
-          updateFailures);
+          updateFailures, !!uid[0], !!uid[1], !!uid[2], !!uid[3]);
 }
 int main(int argc, char **argv) {
   if (argc != 7)
     return 1;
   netpid = atoi(argv[5]);
-  int xuid = atoi(argv[6]);
-  if (xuid >= 10000 && xuid <= 19999 && xuid != atoi(argv[2]) &&
-      xuid != atoi(argv[3]) && xuid != atoi(argv[4])) {
-    uid[3] = xuid;
-    count = 4;
-  }
+  const char *args[] = {argv[2], argv[3], argv[4], argv[6]};
+  int32_t ids[count];
+  int n = targets(args, ids);
+  if (n < 0)
+    return 2;
   detect();
   atexit(release_dns);
-  for (int i = 0; i < 3; i++) {
-    uid[i] = atoi(argv[i + 2]);
-    if (uid[i] < 10000 || uid[i] > 19999)
-      return 2;
-  }
   mode = !strcmp(argv[1], "run");
   signal(SIGTERM, signaler);
   signal(SIGUSR1, signaler);
@@ -301,9 +315,11 @@ int main(int argc, char **argv) {
     return 3;
   am = service("activity", "android.app.IActivityManager");
   power = service("power", "android.os.IPowerManager");
-  if (register3())
+  if (n && register_targets(ids, n))
     return 6;
   for (int i = 0; i < count; i++) {
+    if (!uid[i])
+      continue;
     int s = current(uid[i]);
     if (!mode)
       fprintf(stderr, "state %d %d\n", i, s);

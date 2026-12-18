@@ -20,6 +20,7 @@ static int notifyfd = -1, wd = -1, attempts;
 static int64_t recheck, dispatch;
 static int snapshot(int initial) {
   struct entry seen[5] = {0};
+  bool present[count] = {false};
   FILE *in = fopen(LIST_FILE, "re");
   if (!in)
     return 0;
@@ -34,6 +35,10 @@ static int snapshot(int initial) {
     if (!pkg)
       continue;
     rows++;
+    for (int i = 0; i < count; i++)
+      if (uid[i] && save && !strcmp(pkg, names[i]) &&
+          strtol(save, NULL, 10) == uid[i])
+        present[i] = true;
     for (int i = 0; i < 5; i++)
       if (!strcmp(pkg, watched[i])) {
         char *u = strtok_r(NULL, " ", &save), *v = NULL;
@@ -49,6 +54,15 @@ static int snapshot(int initial) {
   fclose(in);
   if (!good)
     return 0;
+  // Drop stale identities after uninstall. Re-enrol only via owner lookup at
+  // startup.
+  for (int i = 0; i < count; i++) {
+    if (uid[i] && !present[i]) {
+      uid[i] = top[i] = 0;
+      if (preferred == i)
+        preferred = -1;
+    }
+  }
   for (int i = 0; i < 5; i++) {
     if (!initial && seen[i].uid >= 10000 && seen[i].uid == installed[i].uid &&
         seen[i].version && installed[i].version &&

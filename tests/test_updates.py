@@ -44,3 +44,39 @@ class ComponentSelection(unittest.TestCase):
             self.assertNotEqual(self.run_mask(mask).returncode, 0)
         (self.d / 'disable').touch()
         self.assertEqual(self.run_mask(31).stdout, '')
+
+
+class OptionalApps(unittest.TestCase):
+    packages = ('com.google.android.youtube', 'com.facebook.katana',
+                'com.instagram.android', 'com.twitter.android')
+
+    def resolve(self, rows, status=0):
+        script = (ROOT / 'module' / 'smooth.sh').read_text()
+        lookup = script[script.index('packages=$(pm'):script.index('pid=$!')]
+        lookup = lookup.replace('/system/bin/nohup "$bin" run', 'printf "%s "')
+        lookup = lookup.split('</dev/null')[0]
+        mock = ('set -eu\npm() { [ "$*" = "list packages --user 0 -U" ] || return 1\n'
+                'printf "%s\\n" "$ROWS"\nreturn "$STATUS"\n}\npidof() { echo 456; }\n')
+        return subprocess.run(['/system/bin/sh', '-c', mock + lookup], text=True,
+                              env=dict(os.environ, ROWS=rows, STATUS=str(status)),
+                              capture_output=True)
+
+    def test_all_installed_subsets_keep_fixed_positions(self):
+        for mask in range(16):
+            with self.subTest(mask=mask):
+                rows = ['package:com.instagram.android.other uid:10111']
+                expected = ['0'] * 4
+                for i, name in enumerate(self.packages):
+                    if mask & (1 << i):
+                        rows.append(f'package:{name} uid:{10100+i}')
+                        expected[i] = str(10100+i)
+                result = self.resolve('\n'.join(rows))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected.insert(3, '456')
+                self.assertEqual(result.stdout.split(), expected)
+
+    def test_lookup_failure_and_invalid_owner(self):
+        for rows, status in [('', 0), ('package:other uid:10001', 1),
+                             ('package:com.instagram.android uid:99910503', 0),
+                             ('package:com.twitter.android uid:0', 0)]:
+            self.assertNotEqual(self.resolve(rows, status).returncode, 0)
