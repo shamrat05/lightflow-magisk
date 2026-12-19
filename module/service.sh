@@ -153,4 +153,20 @@ fi
 printf '%s LightFlow active (boot %s): owner display settings, kernel reclaim, cached-app freezer, adaptive power, notification-safe appops, optional package/diagnostic policy applied\n' "$(date '+%F %T')" "$BOOT_ID" >> "$LOG"
 
 # No in-app hooks. Turn off on a changed Binder interface or unsupported device.
-sh "$MODDIR/smooth.sh" boot >>"$LOG" 2>&1 || echo 'Frame helper unavailable' >>"$LOG"
+# Run the same Android shell as manual control. Retry only during startup.
+start_frame_helper() {
+  for delay in 0 5 20; do
+    [ "$delay" = 0 ] || sleep "$delay"
+    if [ -e "$MODDIR/disable" ] || [ -e "$MODDIR/remove" ] ||
+       [ -e "$MARKER/frame-watch.off" ]; then
+      echo 'Frame helper disabled'
+      return 0
+    fi
+    if /system/bin/sh "$MODDIR/smooth.sh" boot; then
+      echo 'Frame helper startup completed'
+      return 0
+    fi
+  done
+  echo 'Frame helper unavailable after three attempts'
+}
+start_frame_helper >>"$LOG" 2>&1

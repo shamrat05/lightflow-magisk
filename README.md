@@ -8,6 +8,11 @@ does not prove better performance or battery life.
 
 ## Current prerelease
 
+[LightFlow v1.10.0-rc.6.11](RELEASE-v1.10.0-rc.6.11.md) improves startup
+from Magisk, records the stage of any failure and retries twice during boot.
+
+## Earlier prerelease 1.10.0-rc.6.10
+
 [LightFlow v1.10.0-rc.6.10](RELEASE-v1.10.0-rc.6.10.md) fixes startup
 when one or more supported apps are missing. The helper only monitors installed
 targets. Restart it after installing a new target or reinstalling an app.

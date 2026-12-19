@@ -1,6 +1,12 @@
 #!/system/bin/sh
 set -eu
-d=${0%/*}
+# Magisk can use a relative script path. /proc/PID/exe is always absolute.
+script=$(readlink -f "$0") || exit 1
+d=${script%/*}
+stage=lock
+if [ "${1:-}" = boot ]; then
+ trap 'rc=$?; if [ "$rc" -ne 0 ]; then echo "Frame helper startup failed at $stage (exit $rc)" >&2; fi' EXIT
+fi
 s=/data/adb/lightflow
 umask 077
 mkdir -p "$s"
@@ -36,15 +42,27 @@ case "${1:-status}" in
  boot) [ ! -e "$s/frame-watch.off" ] || exit 0;;
  *)exit 2;;
 esac
-if alive;then exit 0;fi
+if alive;then
+ if [ "${1:-}" = boot ];then
+  stage=registration
+  grep -q '^registered safe=' "$log" || exit 1
+ fi
+ exit 0
+fi
+stage=module
 [ ! -e "$d/disable" ] && [ ! -e "$d/remove" ] ||exit 1
+stage=device
 [ "$(getprop ro.product.model):$(getprop ro.build.version.sdk)" = RMX3741:35 ] ||exit 1
+stage=thermal
 [ "$(cat /sys/class/thermal/thermal_zone37/type)" = shell_front ] ||exit 1
 [ "$(cat /sys/class/thermal/thermal_zone9/type)" = mtktscpu ] ||exit 1
+stage=interface
 codes=$(CLASSPATH="$d/frame-check.jar" app_process /system/bin Codes)
 [ "$codes" = '4 8 4 2 1 17 20 5 0' ] || exit 1
 # Fixed slots keep the DNS-only X target separate from frame targets.
-packages=$(pm list packages --user 0 -U) || exit 1
+stage=packages
+# Binder cannot accept Magisk log file descriptors. Keep stderr and stdin private.
+packages=$(pm list packages --user 0 -U </dev/null 2>/dev/null) || exit 1
 [ -n "$packages" ] || exit 1
 set --
 for pkg in com.google.android.youtube com.facebook.katana com.instagram.android com.twitter.android;do
@@ -58,11 +76,13 @@ done
 unset packages
 netpid=$(pidof netd 2>/dev/null || echo 0)
 case "$netpid" in *[!0-9]*|'') netpid=0;;esac
+stage=launch
 /system/bin/nohup "$bin" run "$1" "$2" "$3" "$netpid" "$4" </dev/null >"$log" 2>&1 8>&- &
 pid=$!
 echo "$pid" >"$pidfile"
+stage=registration
 for attempt in 1 2 3 4 5 6 7 8 9 10;do
  sleep .2
  if alive && grep -q '^registered safe=' "$log";then exit 0;fi
 done
-alive && grep -q '^registered safe=' "$log"
+alive && grep -q '^registered safe=' "$log" || exit 1
