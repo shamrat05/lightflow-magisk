@@ -1,0 +1,7 @@
+# Optional exact global exceptions from the observed DNS failures.
+# Review first: these endpoints include ordinary logging/engagement services
+# and a fraud-prevention service; allowing them permits legitimate traffic.
+firebaselogging-pa.googleapis.com
+mobile-collector.newrelic.com
+api3.siftscience.com
+sdk.hansel.io
