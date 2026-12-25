@@ -1,0 +1,73 @@
+name: Test and release the offline Root Hosts Companion
+
+on:
+  pull_request:
+    paths:
+      - 'root-hosts-companion/**'
+      - '.github/workflows/hosts-companion.yml'
+  push:
+    tags:
+      - 'root-hosts-companion-v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test actual CLI
+        working-directory: root-hosts-companion
+        run: python3 -m unittest -v test_hosts_allowlist.py
+      - name: Build standalone companion
+        run: |
+          set -eu
+          version=$(cat root-hosts-companion/VERSION)
+          if [ "${{ github.ref_type }}" = tag ]; then
+            test "$GITHUB_REF_NAME" = "root-hosts-companion-v$version"
+          fi
+          mkdir -p dist
+          (
+            cd root-hosts-companion
+            zip -q "../dist/RootHostsCompanion-v$version.zip" README.md VERSION hosts_allowlist.py allowlist.example.txt test_hosts_allowlist.py
+          )
+          cd dist
+          sha256sum "RootHostsCompanion-v$version.zip" > "RootHostsCompanion-v$version.zip.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RootHostsCompanion
+          path: dist/RootHostsCompanion-v*
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: test-and-package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: RootHostsCompanion
+          path: dist
+      - name: Publish tested companion package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          version=$(cat root-hosts-companion/VERSION)
+          cd dist
+          sha256sum -c "RootHostsCompanion-v$version.zip.sha256"
+          cd ..
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --repo "$GITHUB_REPOSITORY" \
+            --prerelease \
+            --title "Root Hosts Companion v$version (offline utility)" \
+            --notes-file root-hosts-companion/README.md \
+            "dist/RootHostsCompanion-v$version.zip" \
+            "dist/RootHostsCompanion-v$version.zip.sha256"
